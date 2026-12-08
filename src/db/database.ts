@@ -1,5 +1,11 @@
 import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
 
-// You can specify any property from the bun:sql connection options
-export const db = drizzle({ connection: { source: process.env.DB_FILE_NAME! }});
+/** Create a Drizzle SQLite database client for the given file path or `:memory:`. */
+export function createDatabase(source: string = process.env.DB_FILE_NAME!) {
+  return drizzle({ connection: { source } });
+}
+
+export type DbClient = ReturnType<typeof createDatabase>;
+
+export const db: DbClient = createDatabase();
