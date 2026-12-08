@@ -1,11 +1,24 @@
 {
   "name": "hono",
   "type": "module",
+  "scripts": {
+    "dev": "bun run --hot src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "bun run src/index.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio"
+  },
   "dependencies": {
+    "dotenv": "^18.0.10",
+    "drizzle-orm": "^1.0.0-rc.6",
     "hono": "^4.13.16"
   },
   "devDependencies": {
-    "@types/node": "^26.1.1",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
+    "drizzle-kit": "^1.0.0-rc.6",
     "tsx": "^4.23.0",
     "typescript": "^7.0.2"
   },

@@ -1,0 +1,131 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "id": "81ad13ac-b851-4ac8-a2b6-ec7464139439",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "ddl": [
+    {
+      "name": "quotes",
+      "entityType": "tables"
+    },
+    {
+      "table": "quotes",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "quotes",
+      "name": "item",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "quotes",
+      "name": "symptom",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "quotes",
+      "name": "contact",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "quotes",
+      "name": "idempotency_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "quotes",
+      "name": "created_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "quotes",
+      "name": "updated_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "quotes",
+      "name": "deleted_at",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "quotes",
+      "name": "quotes_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "quotes",
+      "name": "quotes_idempotency_key_unique",
+      "columns": [
+        "idempotency_key"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
+      "table": "quotes",
+      "name": "item_len",
+      "value": "length(\"item\") between 1 and 255",
+      "entityType": "checks"
+    },
+    {
+      "table": "quotes",
+      "name": "symptom_len",
+      "value": "length(\"symptom\") between 1 and 1000",
+      "entityType": "checks"
+    },
+    {
+      "table": "quotes",
+      "name": "contact_len",
+      "value": "length(\"contact\") between 5 and 255",
+      "entityType": "checks"
+    }
+  ],
+  "renames": []
+}
