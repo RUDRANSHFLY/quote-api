@@ -1,10 +1,15 @@
 import type { Context, MiddlewareHandler } from 'hono';
+import { DEFAULT_ERROR_MESSAGES, ERROR_CODES } from '../lib/constants.js';
 import type { Logger } from '../lib/logger.js';
 import { fail, getRequestId, type AppEnv } from '../lib/response.js';
-
-const DEFAULT_WINDOW_MS = 60_000;
-const DEFAULT_MAX_REQUESTS = 60;
-const MAX_ENTRIES_BEFORE_SWEEP = 1000;
+import {
+  CLIENT_IP_HEADERS,
+  DEFAULT_RATE_LIMIT_MAX_REQUESTS,
+  DEFAULT_RATE_LIMIT_WINDOW_MS,
+  MAX_RATE_LIMIT_ENTRIES_BEFORE_SWEEP,
+  RATE_LIMIT_HEADERS,
+  UNKNOWN_CLIENT_KEY,
+} from './middleware.constants.js';
 
 export interface RateLimitOptions {
   /** Length of the fixed rate-limit window in milliseconds. Defaults to 60,000 ms. */
@@ -32,22 +37,22 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 
 /** Extract a best-effort client identifier from standard proxy headers. */
 export function defaultRateLimitKeyGenerator(c: Context<AppEnv>): string {
-  const cfIp = c.req.header('cf-connecting-ip')?.trim();
+  const cfIp = c.req.header(CLIENT_IP_HEADERS.CF_CONNECTING_IP)?.trim();
   if (cfIp) {
     return cfIp;
   }
 
-  const forwardedFor = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
+  const forwardedFor = c.req.header(CLIENT_IP_HEADERS.X_FORWARDED_FOR)?.split(',')[0]?.trim();
   if (forwardedFor) {
     return forwardedFor;
   }
 
-  const realIp = c.req.header('x-real-ip')?.trim();
+  const realIp = c.req.header(CLIENT_IP_HEADERS.X_REAL_IP)?.trim();
   if (realIp) {
     return realIp;
   }
 
-  return 'unknown';
+  return UNKNOWN_CLIENT_KEY;
 }
 
 /** Enforce fixed-window per-client request throttling with standard rate-limit headers. */
@@ -57,10 +62,10 @@ export function rateLimiter(
 ): MiddlewareHandler<AppEnv> {
   const windowMs =
     options.windowMs ??
-    parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, DEFAULT_WINDOW_MS);
+    parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, DEFAULT_RATE_LIMIT_WINDOW_MS);
   const maxRequests =
     options.maxRequests ??
-    parsePositiveInt(process.env.RATE_LIMIT_MAX_REQUESTS, DEFAULT_MAX_REQUESTS);
+    parsePositiveInt(process.env.RATE_LIMIT_MAX_REQUESTS, DEFAULT_RATE_LIMIT_MAX_REQUESTS);
 
   if (!Number.isFinite(windowMs) || windowMs <= 0) {
     throw new Error('rateLimiter windowMs must be a positive number');
@@ -85,7 +90,7 @@ export function rateLimiter(
 
   return async (c, next) => {
     const currentTime = now();
-    if (clients.size >= MAX_ENTRIES_BEFORE_SWEEP || currentTime >= nextSweepAt) {
+    if (clients.size >= MAX_RATE_LIMIT_ENTRIES_BEFORE_SWEEP || currentTime >= nextSweepAt) {
       pruneExpired(currentTime);
     }
 
@@ -101,13 +106,13 @@ export function rateLimiter(
     const remaining = Math.max(0, maxRequests - entry.count);
     const resetEpochSeconds = Math.ceil(entry.resetAt / 1000);
 
-    c.header('X-RateLimit-Limit', String(maxRequests));
-    c.header('X-RateLimit-Remaining', String(remaining));
-    c.header('X-RateLimit-Reset', String(resetEpochSeconds));
+    c.header(RATE_LIMIT_HEADERS.LIMIT, String(maxRequests));
+    c.header(RATE_LIMIT_HEADERS.REMAINING, String(remaining));
+    c.header(RATE_LIMIT_HEADERS.RESET, String(resetEpochSeconds));
 
     if (entry.count > maxRequests) {
       const retryAfterSeconds = Math.max(1, Math.ceil((entry.resetAt - currentTime) / 1000));
-      c.header('Retry-After', String(retryAfterSeconds));
+      c.header(RATE_LIMIT_HEADERS.RETRY_AFTER, String(retryAfterSeconds));
 
       logger.warn('rate_limit_exceeded', {
         requestId: getRequestId(c),
@@ -118,7 +123,12 @@ export function rateLimiter(
         retryAfterSeconds,
       });
 
-      return fail(c, 429, 'RATE_LIMIT_EXCEEDED', 'Too many requests, please try again later');
+      return fail(
+        c,
+        429,
+        ERROR_CODES.RATE_LIMIT_EXCEEDED,
+        DEFAULT_ERROR_MESSAGES.RATE_LIMIT_EXCEEDED
+      );
     }
 
     await next();

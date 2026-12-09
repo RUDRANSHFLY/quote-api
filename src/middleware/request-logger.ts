@@ -1,15 +1,16 @@
 import type { MiddlewareHandler } from 'hono';
 import type { Logger } from '../lib/logger.js';
 import type { AppEnv } from '../lib/response.js';
+import { REQUEST_ID_HEADERS } from './middleware.constants.js';
 
 /** Assign a request ID and emit sanitized request completion/failure logs. */
 export function requestLogger(logger: Logger): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const incomingId = c.req.header('x-request-id')?.trim();
+    const incomingId = c.req.header(REQUEST_ID_HEADERS.INCOMING)?.trim();
     const requestId = incomingId && incomingId.length > 0 ? incomingId : crypto.randomUUID();
 
     c.set('requestId', requestId);
-    c.header('X-Request-Id', requestId);
+    c.header(REQUEST_ID_HEADERS.OUTGOING, requestId);
 
     const startedAt = performance.now();
     await next();

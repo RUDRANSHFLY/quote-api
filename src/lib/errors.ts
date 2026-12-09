@@ -1,4 +1,5 @@
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { DEFAULT_ERROR_MESSAGES, ERROR_CODES } from './constants.js';
 
 export interface SafeErrorDetail {
   field?: string;
@@ -28,28 +29,34 @@ export class AppError extends Error {
 
 /** Input validation error mapped to HTTP 400. */
 export class ValidationError extends AppError {
-  constructor(message = 'Request validation failed', details?: SafeErrorDetail[]) {
-    super(400, 'VALIDATION_ERROR', message, details);
+  constructor(
+    message: string = DEFAULT_ERROR_MESSAGES.VALIDATION_FAILED,
+    details?: SafeErrorDetail[]
+  ) {
+    super(400, ERROR_CODES.VALIDATION_ERROR, message, details);
   }
 }
 
 /** Missing or soft-deleted resource error mapped to HTTP 404. */
 export class NotFoundError extends AppError {
-  constructor(message = 'Resource not found') {
-    super(404, 'NOT_FOUND', message);
+  constructor(message: string = DEFAULT_ERROR_MESSAGES.RESOURCE_NOT_FOUND) {
+    super(404, ERROR_CODES.NOT_FOUND, message);
   }
 }
 
 /** Duplicate submission or idempotency conflict error mapped to HTTP 409. */
 export class ConflictError extends AppError {
-  constructor(code: 'DUPLICATE_SUBMISSION' | 'IDEMPOTENCY_CONFLICT', message: string) {
+  constructor(
+    code: typeof ERROR_CODES.DUPLICATE_SUBMISSION | typeof ERROR_CODES.IDEMPOTENCY_CONFLICT,
+    message: string
+  ) {
     super(409, code, message);
   }
 }
 
 /** Rate-limit / throttling error mapped to HTTP 429. */
 export class TooManyRequestsError extends AppError {
-  constructor(message = 'Too many requests, please try again later') {
-    super(429, 'RATE_LIMIT_EXCEEDED', message);
+  constructor(message: string = DEFAULT_ERROR_MESSAGES.RATE_LIMIT_EXCEEDED) {
+    super(429, ERROR_CODES.RATE_LIMIT_EXCEEDED, message);
   }
 }

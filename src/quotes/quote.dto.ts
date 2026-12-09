@@ -3,41 +3,79 @@ import {
   createPaginatedSuccessSchema,
   createSuccessSchema,
 } from '../lib/response.js';
+import {
+  QUOTE_FIELD_LIMITS,
+  QUOTE_MESSAGES,
+  QUOTE_PAGINATION,
+} from './quote.constants.js';
 
 export const CreateQuoteBodySchema = z
   .object({
-    item: z.string().trim().min(1).max(255).openapi({
-      description: 'Device or item needing repair',
-      example: 'MacBook Pro 14-inch (2023)',
-    }),
-    symptom: z.string().trim().min(1).max(1000).openapi({
-      description: 'Observed issue or symptom description',
-      example: 'Display flickers intermittently when opening past 90 degrees.',
-    }),
-    contact: z.string().trim().min(5).max(255).openapi({
-      description: 'Customer email or phone number (never returned or logged)',
-      example: 'customer@example.com',
-    }),
+    item: z
+      .string()
+      .trim()
+      .min(QUOTE_FIELD_LIMITS.ITEM_MIN)
+      .max(QUOTE_FIELD_LIMITS.ITEM_MAX)
+      .openapi({
+        description: 'Device or item needing repair',
+        example: 'MacBook Pro 14-inch (2023)',
+      }),
+    symptom: z
+      .string()
+      .trim()
+      .min(QUOTE_FIELD_LIMITS.SYMPTOM_MIN)
+      .max(QUOTE_FIELD_LIMITS.SYMPTOM_MAX)
+      .openapi({
+        description: 'Observed issue or symptom description',
+        example: 'Display flickers intermittently when opening past 90 degrees.',
+      }),
+    contact: z
+      .string()
+      .trim()
+      .min(QUOTE_FIELD_LIMITS.CONTACT_MIN)
+      .max(QUOTE_FIELD_LIMITS.CONTACT_MAX)
+      .openapi({
+        description: 'Customer email or phone number (never returned or logged)',
+        example: 'customer@example.com',
+      }),
   })
   .openapi('CreateQuoteBody');
 
 export const UpdateQuoteBodySchema = z
   .object({
-    item: z.string().trim().min(1).max(255).optional().openapi({
-      example: 'MacBook Pro 14-inch (M3)',
-    }),
-    symptom: z.string().trim().min(1).max(1000).optional().openapi({
-      example: 'Display backlight cuts out completely above 90 degrees.',
-    }),
-    contact: z.string().trim().min(5).max(255).optional().openapi({
-      example: '+1-555-0199',
-    }),
+    item: z
+      .string()
+      .trim()
+      .min(QUOTE_FIELD_LIMITS.ITEM_MIN)
+      .max(QUOTE_FIELD_LIMITS.ITEM_MAX)
+      .optional()
+      .openapi({
+        example: 'MacBook Pro 14-inch (M3)',
+      }),
+    symptom: z
+      .string()
+      .trim()
+      .min(QUOTE_FIELD_LIMITS.SYMPTOM_MIN)
+      .max(QUOTE_FIELD_LIMITS.SYMPTOM_MAX)
+      .optional()
+      .openapi({
+        example: 'Display backlight cuts out completely above 90 degrees.',
+      }),
+    contact: z
+      .string()
+      .trim()
+      .min(QUOTE_FIELD_LIMITS.CONTACT_MIN)
+      .max(QUOTE_FIELD_LIMITS.CONTACT_MAX)
+      .optional()
+      .openapi({
+        example: '+1-555-0199',
+      }),
   })
   .refine(
     (data) =>
       data.item !== undefined || data.symptom !== undefined || data.contact !== undefined,
     {
-      message: 'At least one field (item, symptom, or contact) must be provided',
+      message: QUOTE_MESSAGES.UPDATE_REQUIRES_FIELD,
     }
   )
   .openapi('UpdateQuoteBody');
@@ -57,23 +95,23 @@ export const ListQuotesQuerySchema = z
     limit: z.coerce
       .number()
       .int()
-      .min(1)
-      .max(100)
-      .default(20)
+      .min(QUOTE_PAGINATION.LIMIT_MIN)
+      .max(QUOTE_PAGINATION.LIMIT_MAX)
+      .default(QUOTE_PAGINATION.DEFAULT_LIMIT)
       .openapi({
         param: { name: 'limit', in: 'query' },
-        description: 'Maximum number of quotes to return (1-100)',
-        example: 20,
+        description: `Maximum number of quotes to return (${QUOTE_PAGINATION.LIMIT_MIN}-${QUOTE_PAGINATION.LIMIT_MAX})`,
+        example: QUOTE_PAGINATION.DEFAULT_LIMIT,
       }),
     offset: z.coerce
       .number()
       .int()
-      .min(0)
-      .default(0)
+      .min(QUOTE_PAGINATION.OFFSET_MIN)
+      .default(QUOTE_PAGINATION.DEFAULT_OFFSET)
       .openapi({
         param: { name: 'offset', in: 'query' },
         description: 'Pagination offset',
-        example: 0,
+        example: QUOTE_PAGINATION.DEFAULT_OFFSET,
       }),
   })
   .openapi('ListQuotesQuery');
@@ -82,8 +120,8 @@ export const CreateQuoteHeadersSchema = z.object({
   'idempotency-key': z
     .string()
     .trim()
-    .min(1)
-    .max(128)
+    .min(QUOTE_FIELD_LIMITS.IDEMPOTENCY_KEY_MIN)
+    .max(QUOTE_FIELD_LIMITS.IDEMPOTENCY_KEY_MAX)
     .optional()
     .openapi({
       param: { name: 'idempotency-key', in: 'header' },

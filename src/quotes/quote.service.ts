@@ -1,5 +1,7 @@
+import { ERROR_CODES } from '../lib/constants.js';
 import { ConflictError, NotFoundError } from '../lib/errors.js';
 import type { Logger } from '../lib/logger.js';
+import { QUOTE_IDEMPOTENCY_PREFIX, QUOTE_MESSAGES } from './quote.constants.js';
 import type { QuoteRepository } from './quote.repository.js';
 import type {
   CreateQuoteDto,
@@ -32,8 +34,8 @@ export class QuoteService {
     const trimmedHeader = idempotencyHeader?.trim();
     const hasHeader = Boolean(trimmedHeader && trimmedHeader.length > 0);
     const idempotencyKey = hasHeader
-      ? `key:${trimmedHeader}`
-      : `content:${computePayloadHash(dto)}`;
+      ? `${QUOTE_IDEMPOTENCY_PREFIX.HEADER}${trimmedHeader}`
+      : `${QUOTE_IDEMPOTENCY_PREFIX.CONTENT}${computePayloadHash(dto)}`;
 
     const existing = this.repository.findByIdempotencyKey(idempotencyKey);
     if (existing) {
@@ -61,7 +63,10 @@ export class QuoteService {
         if (raced) {
           return this.handleExistingKey(raced, dto, hasHeader);
         }
-        throw new ConflictError('DUPLICATE_SUBMISSION', 'Duplicate quote request detected');
+        throw new ConflictError(
+          ERROR_CODES.DUPLICATE_SUBMISSION,
+          QUOTE_MESSAGES.DUPLICATE_SUBMISSION
+        );
       }
       throw err;
     }
@@ -157,8 +162,8 @@ export class QuoteService {
         hasIdempotencyHeader: true,
       });
       throw new ConflictError(
-        'IDEMPOTENCY_CONFLICT',
-        'Idempotency-Key has already been used with a different or deleted quote request'
+        ERROR_CODES.IDEMPOTENCY_CONFLICT,
+        QUOTE_MESSAGES.IDEMPOTENCY_CONFLICT
       );
     }
 
@@ -167,8 +172,8 @@ export class QuoteService {
       hasIdempotencyHeader: false,
     });
     throw new ConflictError(
-      'DUPLICATE_SUBMISSION',
-      'A matching quote request has already been submitted'
+      ERROR_CODES.DUPLICATE_SUBMISSION,
+      QUOTE_MESSAGES.MATCHING_QUOTE_EXISTS
     );
   }
 }

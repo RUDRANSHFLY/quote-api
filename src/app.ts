@@ -1,7 +1,14 @@
 import { swaggerUI } from '@hono/swagger-ui';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
+import {
+  API_V1_PREFIX,
+  OPENAPI_DOCUMENT_CONFIG,
+  SWAGGER_UI_CONFIG,
+  SYSTEM_PATHS,
+} from './app.constants.js';
 import { db as defaultDb, type DbClient } from './db/database.js';
+import { DEFAULT_ERROR_MESSAGES, ERROR_CODES } from './lib/constants.js';
 import { AppError } from './lib/errors.js';
 import { logger as defaultLogger, type Logger } from './lib/logger.js';
 import {
@@ -33,7 +40,7 @@ const HealthResponseSchema = createSuccessSchema(HealthStatusSchema, 'HealthResp
 
 const healthRoute = createRoute({
   method: 'get',
-  path: '/health',
+  path: SYSTEM_PATHS.HEALTH,
   tags: ['System'],
   summary: 'Health check',
   responses: {
@@ -67,7 +74,13 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
           issues,
         });
 
-        return fail(c, 400, 'VALIDATION_ERROR', 'Request validation failed', issues);
+        return fail(
+          c,
+          400,
+          ERROR_CODES.VALIDATION_ERROR,
+          DEFAULT_ERROR_MESSAGES.VALIDATION_FAILED,
+          issues
+        );
       }
     },
   });
@@ -75,7 +88,7 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
   app.use('*', requestLogger(logger));
 
   if (options.rateLimit !== false) {
-    app.use('/api/v1/*', rateLimiter(logger, options.rateLimit));
+    app.use(`${API_V1_PREFIX}/*`, rateLimiter(logger, options.rateLimit));
   }
 
   app.openapi(healthRoute, (c) => {
@@ -95,31 +108,11 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
 
   const apiV1 = new OpenAPIHono<AppEnv>();
   registerQuoteRoutes(apiV1, quoteController);
-  app.route('/api/v1', apiV1);
+  app.route(API_V1_PREFIX, apiV1);
 
-  app.doc31('/openapi.json', {
-    openapi: '3.1.0',
-    info: {
-      title: 'Repair Shop Quote Request API',
-      version: '1.0.0',
-      description:
-        'Quote request API with Zod validation, duplicate submission protection, contact redaction, and Swagger UI.',
-    },
-  });
+  app.doc31(SYSTEM_PATHS.OPENAPI_JSON, OPENAPI_DOCUMENT_CONFIG);
 
-  app.get(
-    '/docs',
-    swaggerUI({
-      url: '/openapi.json',
-      title: 'Quote Request API Docs',
-      docExpansion: 'list',
-      deepLinking: true,
-      displayRequestDuration: true,
-      filter: true,
-      tryItOutEnabled: true,
-      requestSnippetsEnabled: true,
-    })
-  );
+  app.get(SYSTEM_PATHS.DOCS, swaggerUI(SWAGGER_UI_CONFIG));
 
   app.notFound((c) => {
     logger.warn('route_not_found', {
@@ -127,7 +120,12 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
       method: c.req.method,
       path: c.req.path,
     });
-    return fail(c, 404, 'ROUTE_NOT_FOUND', `Route ${c.req.method} ${c.req.path} not found`);
+    return fail(
+      c,
+      404,
+      ERROR_CODES.ROUTE_NOT_FOUND,
+      `Route ${c.req.method} ${c.req.path} not found`
+    );
   });
 
   app.onError((err, c) => {
@@ -145,7 +143,7 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
     }
 
     if (err instanceof HTTPException) {
-      const code = err.status === 400 ? 'BAD_REQUEST' : 'HTTP_ERROR';
+      const code = err.status === 400 ? ERROR_CODES.BAD_REQUEST : ERROR_CODES.HTTP_ERROR;
       logger.warn('http_exception', {
         requestId,
         method: c.req.method,
@@ -165,7 +163,12 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
       message: err.message,
     });
 
-    return fail(c, 500, 'INTERNAL_SERVER_ERROR', 'An unexpected error occurred');
+    return fail(
+      c,
+      500,
+      ERROR_CODES.INTERNAL_SERVER_ERROR,
+      DEFAULT_ERROR_MESSAGES.UNEXPECTED_ERROR
+    );
   });
 
   return app;

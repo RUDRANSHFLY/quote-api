@@ -1,7 +1,9 @@
-const SENSITIVE_KEY_PATTERN =
-  /contact|email|phone|authorization|cookie|token|password|secret/i;
-
-const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+import {
+  CIRCULAR_VALUE,
+  EMAIL_PATTERN,
+  REDACTED_VALUE,
+  SENSITIVE_KEY_PATTERN,
+} from './constants.js';
 
 export type LogLevel = 'info' | 'warn' | 'error';
 
@@ -17,7 +19,7 @@ export type LogSink = (entry: LogEntry) => void;
 /** Redact sensitive keys and embedded email patterns recursively before logging. */
 export function sanitizeForLog(value: unknown, seen = new WeakSet<object>()): unknown {
   if (typeof value === 'string') {
-    return value.replace(EMAIL_PATTERN, '[REDACTED]');
+    return value.replace(EMAIL_PATTERN, REDACTED_VALUE);
   }
 
   if (value === null || typeof value !== 'object') {
@@ -25,7 +27,7 @@ export function sanitizeForLog(value: unknown, seen = new WeakSet<object>()): un
   }
 
   if (seen.has(value)) {
-    return '[Circular]';
+    return CIRCULAR_VALUE;
   }
   seen.add(value);
 
@@ -36,7 +38,7 @@ export function sanitizeForLog(value: unknown, seen = new WeakSet<object>()): un
   const sanitized: Record<string, unknown> = {};
   for (const [key, entryValue] of Object.entries(value)) {
     if (SENSITIVE_KEY_PATTERN.test(key)) {
-      sanitized[key] = '[REDACTED]';
+      sanitized[key] = REDACTED_VALUE;
     } else {
       sanitized[key] = sanitizeForLog(entryValue, seen);
     }

@@ -37,7 +37,7 @@ export const ErrorResponseSchema = z
   .openapi('ErrorResponse');
 
 /** Build an OpenAPI success response schema wrapping `dataSchema`. */
-export function createSuccessSchema<T extends z.ZodTypeAny>(dataSchema: T, name: string) {
+export function createSuccessSchema<T extends z.ZodType>(dataSchema: T, name: string) {
   return z
     .object({
       success: z.literal(true),
@@ -48,7 +48,7 @@ export function createSuccessSchema<T extends z.ZodTypeAny>(dataSchema: T, name:
 }
 
 /** Build an OpenAPI paginated success response schema wrapping `itemSchema`. */
-export function createPaginatedSuccessSchema<T extends z.ZodTypeAny>(itemSchema: T, name: string) {
+export function createPaginatedSuccessSchema<T extends z.ZodType>(itemSchema: T, name: string) {
   return z
     .object({
       success: z.literal(true),
