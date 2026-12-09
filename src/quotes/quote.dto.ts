@@ -1,11 +1,8 @@
 import { z } from '@hono/zod-openapi';
-import type { quotes } from '../db/schema.js';
 import {
   createPaginatedSuccessSchema,
   createSuccessSchema,
 } from '../lib/response.js';
-
-export type QuoteRow = typeof quotes.$inferSelect;
 
 export const CreateQuoteBodySchema = z
   .object({
@@ -47,14 +44,11 @@ export const UpdateQuoteBodySchema = z
 
 export const QuoteParamsSchema = z
   .object({
-    id: z
-      .string()
-      .uuid()
-      .openapi({
-        param: { name: 'id', in: 'path' },
-        description: 'Quote UUID',
-        example: 'd6ce0b86-3936-48a5-87ad-da0d70760ffa',
-      }),
+    id: z.uuid().openapi({
+      param: { name: 'id', in: 'path' },
+      description: 'Quote UUID',
+      example: 'd6ce0b86-3936-48a5-87ad-da0d70760ffa',
+    }),
   })
   .openapi('QuoteParams');
 
@@ -100,7 +94,7 @@ export const CreateQuoteHeadersSchema = z.object({
 
 export const PublicQuoteSchema = z
   .object({
-    id: z.string().uuid().openapi({ example: 'd6ce0b86-3936-48a5-87ad-da0d70760ffa' }),
+    id: z.uuid().openapi({ example: 'd6ce0b86-3936-48a5-87ad-da0d70760ffa' }),
     item: z.string().openapi({ example: 'MacBook Pro 14-inch (2023)' }),
     symptom: z.string().openapi({
       example: 'Display flickers intermittently when opening past 90 degrees.',
@@ -112,7 +106,7 @@ export const PublicQuoteSchema = z
 
 export const DeleteQuoteResultSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     deleted: z.literal(true),
     deletedAt: z.string(),
   })
@@ -127,20 +121,3 @@ export const DeleteQuoteResponseSchema = createSuccessSchema(
   DeleteQuoteResultSchema,
   'DeleteQuoteResponse'
 );
-
-export type CreateQuoteDto = z.infer<typeof CreateQuoteBodySchema>;
-export type UpdateQuoteDto = z.infer<typeof UpdateQuoteBodySchema>;
-export type ListQuotesQueryDto = z.infer<typeof ListQuotesQuerySchema>;
-export type PublicQuote = z.infer<typeof PublicQuoteSchema>;
-export type DeleteQuoteResult = z.infer<typeof DeleteQuoteResultSchema>;
-
-/** Map a database row to a public quote DTO, excluding `contact` and internal fields. */
-export function toPublicQuote(row: QuoteRow): PublicQuote {
-  return {
-    id: row.id,
-    item: row.item,
-    symptom: row.symptom,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}

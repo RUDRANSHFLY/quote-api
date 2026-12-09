@@ -35,7 +35,7 @@ describe('Repair Shop Quote Request API', () => {
   it('creates and fetches a quote while keeping contact out of responses and logs', async () => {
     const secretContact = 'alice.secret@repairshop.test';
 
-    const createRes = await ctx.app.request('/quotes', {
+    const createRes = await ctx.app.request('/api/v1/quotes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -61,7 +61,7 @@ describe('Repair Shop Quote Request API', () => {
     expect('deletedAt' in createdJson.data).toBe(false);
 
     const quoteId = createdJson.data.id as string;
-    const getRes = await ctx.app.request(`/quotes/${quoteId}`);
+    const getRes = await ctx.app.request(`/api/v1/quotes/${quoteId}`);
     expect(getRes.status).toBe(200);
 
     const fetchedJson = (await getRes.json()) as {
@@ -81,7 +81,7 @@ describe('Repair Shop Quote Request API', () => {
   it('validates input and keeps contact details out of validation error responses and failure logs', async () => {
     const secretContact = 'validation.failure@repairshop.test';
 
-    const badBodyRes = await ctx.app.request('/quotes', {
+    const badBodyRes = await ctx.app.request('/api/v1/quotes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -103,7 +103,7 @@ describe('Repair Shop Quote Request API', () => {
     expect(badBodyJson.error.details?.[0]?.field).toBe('item');
     expect(JSON.stringify(badBodyJson)).not.toContain(secretContact);
 
-    const shortContactRes = await ctx.app.request('/quotes', {
+    const shortContactRes = await ctx.app.request('/api/v1/quotes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -114,10 +114,10 @@ describe('Repair Shop Quote Request API', () => {
     });
     expect(shortContactRes.status).toBe(400);
 
-    const badParamRes = await ctx.app.request('/quotes/not-a-uuid');
+    const badParamRes = await ctx.app.request('/api/v1/quotes/not-a-uuid');
     expect(badParamRes.status).toBe(400);
 
-    const malformedJsonRes = await ctx.app.request('/quotes', {
+    const malformedJsonRes = await ctx.app.request('/api/v1/quotes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{"item": "Phone",',
@@ -141,14 +141,14 @@ describe('Repair Shop Quote Request API', () => {
       contact: '+1-555-0192',
     };
 
-    const first = await ctx.app.request('/quotes', {
+    const first = await ctx.app.request('/api/v1/quotes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     expect(first.status).toBe(201);
 
-    const duplicateWithoutHeader = await ctx.app.request('/quotes', {
+    const duplicateWithoutHeader = await ctx.app.request('/api/v1/quotes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -161,7 +161,7 @@ describe('Repair Shop Quote Request API', () => {
     expect(dupJson.success).toBe(false);
     expect(dupJson.error.code).toBe('DUPLICATE_SUBMISSION');
 
-    const keyedFirst = await ctx.app.request('/quotes', {
+    const keyedFirst = await ctx.app.request('/api/v1/quotes', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -176,7 +176,7 @@ describe('Repair Shop Quote Request API', () => {
     expect(keyedFirst.status).toBe(201);
     const keyedFirstJson = (await keyedFirst.json()) as { data: { id: string } };
 
-    const keyedReplay = await ctx.app.request('/quotes', {
+    const keyedReplay = await ctx.app.request('/api/v1/quotes', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -192,7 +192,7 @@ describe('Repair Shop Quote Request API', () => {
     const keyedReplayJson = (await keyedReplay.json()) as { data: { id: string } };
     expect(keyedReplayJson.data.id).toBe(keyedFirstJson.data.id);
 
-    const keyedConflict = await ctx.app.request('/quotes', {
+    const keyedConflict = await ctx.app.request('/api/v1/quotes', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -218,7 +218,7 @@ describe('Repair Shop Quote Request API', () => {
     const createdIds: string[] = [];
 
     for (const [idx, item] of items.entries()) {
-      const res = await ctx.app.request('/quotes', {
+      const res = await ctx.app.request('/api/v1/quotes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -231,7 +231,7 @@ describe('Repair Shop Quote Request API', () => {
       createdIds.push(json.data.id);
     }
 
-    const listRes = await ctx.app.request('/quotes?limit=2&offset=0');
+    const listRes = await ctx.app.request('/api/v1/quotes?limit=2&offset=0');
     expect(listRes.status).toBe(200);
     const listJson = (await listRes.json()) as {
       success: boolean;
@@ -246,7 +246,7 @@ describe('Repair Shop Quote Request API', () => {
     }
 
     const targetId = createdIds[0];
-    const patchRes = await ctx.app.request(`/quotes/${targetId}`, {
+    const patchRes = await ctx.app.request(`/api/v1/quotes/${targetId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -259,14 +259,14 @@ describe('Repair Shop Quote Request API', () => {
     expect(patchJson.data.symptom).toBe('Updated symptom: speaker crackles at high volume.');
     expect('contact' in patchJson.data).toBe(false);
 
-    const emptyPatchRes = await ctx.app.request(`/quotes/${targetId}`, {
+    const emptyPatchRes = await ctx.app.request(`/api/v1/quotes/${targetId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
     expect(emptyPatchRes.status).toBe(400);
 
-    const deleteRes = await ctx.app.request(`/quotes/${targetId}`, {
+    const deleteRes = await ctx.app.request(`/api/v1/quotes/${targetId}`, {
       method: 'DELETE',
     });
     expect(deleteRes.status).toBe(200);
@@ -276,10 +276,10 @@ describe('Repair Shop Quote Request API', () => {
     expect(deleteJson.data.id).toBe(targetId);
     expect(deleteJson.data.deleted).toBe(true);
 
-    const afterDeleteGet = await ctx.app.request(`/quotes/${targetId}`);
+    const afterDeleteGet = await ctx.app.request(`/api/v1/quotes/${targetId}`);
     expect(afterDeleteGet.status).toBe(404);
 
-    const afterDeletePatch = await ctx.app.request(`/quotes/${targetId}`, {
+    const afterDeletePatch = await ctx.app.request(`/api/v1/quotes/${targetId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ item: 'Updated' }),
@@ -307,8 +307,8 @@ describe('Repair Shop Quote Request API', () => {
       components: { schemas: Record<string, unknown> };
     };
     expect(spec.openapi).toBe('3.1.0');
-    expect(spec.paths['/quotes']).toBeDefined();
-    expect(spec.paths['/quotes/{id}']).toBeDefined();
+    expect(spec.paths['/api/v1/quotes']).toBeDefined();
+    expect(spec.paths['/api/v1/quotes/{id}']).toBeDefined();
     expect(spec.components.schemas.CreateQuoteBody).toBeDefined();
     expect(spec.components.schemas.PublicQuote).toBeDefined();
     expect(spec.components.schemas.ErrorResponse).toBeDefined();
@@ -322,7 +322,7 @@ describe('Repair Shop Quote Request API', () => {
 
     // Verify unexpected database error triggers sanitized 500 OpenAPI response and failure log
     ctx.db.$client.close();
-    const brokenRes = await ctx.app.request('/quotes', {
+    const brokenRes = await ctx.app.request('/api/v1/quotes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

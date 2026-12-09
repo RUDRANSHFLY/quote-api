@@ -1,21 +1,13 @@
 import { and, count, desc, eq, isNull } from 'drizzle-orm';
 import type { DbClient } from '../db/database.js';
 import { quotes } from '../db/schema.js';
-import type { QuoteRow } from './quote.dto.js';
-
-export interface CreateQuoteRecordInput {
-  item: string;
-  symptom: string;
-  contact: string;
-  idempotencyKey: string;
-}
-
-export interface UpdateQuoteRecordInput {
-  item?: string;
-  symptom?: string;
-  contact?: string;
-  updatedAt: string;
-}
+import type {
+  CreateQuoteRecordInput,
+  PaginatedQuoteRows,
+  QuotePaginationParams,
+  QuoteRow,
+  UpdateQuoteRecordInput,
+} from './quote.types.js';
 
 /** SQLite repository encapsulating all Drizzle queries for `quotes`. */
 export class QuoteRepository {
@@ -41,10 +33,7 @@ export class QuoteRepository {
       .get();
   }
 
-  findAllActive(pagination: { limit: number; offset: number }): {
-    items: QuoteRow[];
-    total: number;
-  } {
+  findAllActive(pagination: QuotePaginationParams): PaginatedQuoteRows {
     const items = this.db
       .select()
       .from(quotes)

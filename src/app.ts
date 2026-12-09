@@ -86,7 +86,10 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
   const quoteRepository = new QuoteRepository(db);
   const quoteService = new QuoteService(quoteRepository, logger);
   const quoteController = new QuoteController(quoteService);
-  registerQuoteRoutes(app, quoteController);
+
+  const apiV1 = new OpenAPIHono<AppEnv>();
+  registerQuoteRoutes(apiV1, quoteController);
+  app.route('/api/v1', apiV1);
 
   app.doc31('/openapi.json', {
     openapi: '3.1.0',

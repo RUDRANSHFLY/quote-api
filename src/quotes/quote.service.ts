@@ -1,38 +1,22 @@
-import { createHash } from 'node:crypto';
 import { ConflictError, NotFoundError } from '../lib/errors.js';
 import type { Logger } from '../lib/logger.js';
-import {
-  toPublicQuote,
-  type CreateQuoteDto,
-  type DeleteQuoteResult,
-  type ListQuotesQueryDto,
-  type PublicQuote,
-  type QuoteRow,
-  type UpdateQuoteDto,
-} from './quote.dto.js';
 import type { QuoteRepository } from './quote.repository.js';
-
-function computePayloadHash(dto: CreateQuoteDto): string {
-  const normalized = `${dto.item.toLowerCase()}\0${dto.symptom.toLowerCase()}\0${dto.contact.toLowerCase()}`;
-  return createHash('sha256').update(normalized).digest('hex');
-}
-
-function isSamePayload(existing: QuoteRow, dto: CreateQuoteDto): boolean {
-  return (
-    existing.item === dto.item &&
-    existing.symptom === dto.symptom &&
-    existing.contact === dto.contact
-  );
-}
-
-function isUniqueConstraintError(err: unknown): boolean {
-  if (typeof err !== 'object' || err === null) return false;
-  const record = err as { code?: unknown; message?: unknown };
-  return (
-    record.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
-    (typeof record.message === 'string' && record.message.includes('UNIQUE constraint failed'))
-  );
-}
+import type {
+  CreateQuoteDto,
+  CreateQuoteResult,
+  DeleteQuoteResult,
+  ListQuotesQueryDto,
+  ListQuotesResult,
+  PublicQuote,
+  QuoteRow,
+  UpdateQuoteDto,
+} from './quote.types.js';
+import {
+  computePayloadHash,
+  isSamePayload,
+  isUniqueConstraintError,
+  toPublicQuote,
+} from './quote.utils.js';
 
 /** Business logic for quote requests, duplicate protection, and contact-safe logging. */
 export class QuoteService {
@@ -44,7 +28,7 @@ export class QuoteService {
   createQuote(
     dto: CreateQuoteDto,
     idempotencyHeader?: string
-  ): { quote: PublicQuote; replayed: boolean } {
+  ): CreateQuoteResult {
     const trimmedHeader = idempotencyHeader?.trim();
     const hasHeader = Boolean(trimmedHeader && trimmedHeader.length > 0);
     const idempotencyKey = hasHeader
@@ -94,12 +78,7 @@ export class QuoteService {
     return toPublicQuote(row);
   }
 
-  listQuotes(query: ListQuotesQueryDto): {
-    items: PublicQuote[];
-    total: number;
-    limit: number;
-    offset: number;
-  } {
+  listQuotes(query: ListQuotesQueryDto): ListQuotesResult {
     const { items, total } = this.repository.findAllActive({
       limit: query.limit,
       offset: query.offset,
@@ -163,7 +142,7 @@ export class QuoteService {
     existing: QuoteRow,
     dto: CreateQuoteDto,
     hasHeader: boolean
-  ): { quote: PublicQuote; replayed: boolean } {
+  ): CreateQuoteResult {
     if (hasHeader && existing.deletedAt === null && isSamePayload(existing, dto)) {
       this.logger.info('quote_replayed', {
         quoteId: existing.id,
