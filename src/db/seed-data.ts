@@ -1,3 +1,4 @@
+import type { DbClient } from './database.js';
 import { quotes } from './schema.js';
 
 export type NewQuote = typeof quotes.$inferInsert;
@@ -64,3 +65,15 @@ export const SEED_QUOTES: NewQuote[] = [
     deletedAt: '2026-12-07T10:00:00.000Z',
   },
 ];
+
+/** Idempotently insert fixture quotes into `targetDb`, returning the newly inserted row count. */
+export function seedQuotes(targetDb: DbClient): number {
+  const inserted = targetDb
+    .insert(quotes)
+    .values(SEED_QUOTES)
+    .onConflictDoNothing({ target: quotes.idempotencyKey })
+    .returning({ id: quotes.id })
+    .all();
+
+  return inserted.length;
+}

@@ -36,6 +36,7 @@ A privacy-aware REST API for managing repair shop quote requests, built with a m
    | Variable | Default | Description |
    | --- | --- | --- |
    | `DB_FILE_NAME` | `mydb.sqlite` | SQLite database file path (or `:memory:`) |
+   | `AUTO_SEED` | `false` | Set to `true` to idempotently insert sample quotes on startup |
    | `RATE_LIMIT_WINDOW_MS` | `60000` | Fixed-window throttling duration in milliseconds |
    | `RATE_LIMIT_MAX_REQUESTS` | `60` | Max `/api/v1/*` requests per client per window |
 

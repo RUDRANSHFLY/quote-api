@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createApp, type CreateAppOptions } from '../src/app.js';
 import { createDatabase, type DbClient } from '../src/db/database.js';
+import { SEED_QUOTES, seedQuotes } from '../src/db/seed-data.js';
 import { Logger, type LogEntry } from '../src/lib/logger.js';
 
 const MIGRATION_SQL = readFileSync(
@@ -438,5 +439,27 @@ describe('Repair Shop Quote Request API', () => {
           entry.event === 'request_failed' && entry.level === 'warn' && entry.status === 429
       )
     ).toBe(true);
+  });
+
+  it('idempotently seeds fixture quotes and serves only active seeded records without contact', async () => {
+    const firstInserted = seedQuotes(ctx.db);
+    expect(firstInserted).toBe(SEED_QUOTES.length);
+
+    const secondInserted = seedQuotes(ctx.db);
+    expect(secondInserted).toBe(0);
+
+    const listRes = await ctx.app.request('/api/v1/quotes');
+    expect(listRes.status).toBe(200);
+    const listJson = (await listRes.json()) as {
+      success: boolean;
+      data: Array<Record<string, unknown>>;
+      meta: { total: number };
+    };
+    expect(listJson.success).toBe(true);
+    expect(listJson.meta.total).toBe(5);
+    expect(listJson.data).toHaveLength(5);
+    for (const quote of listJson.data) {
+      expect('contact' in quote).toBe(false);
+    }
   });
 });
