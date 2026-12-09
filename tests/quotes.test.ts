@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createApp } from '../src/app.js';
+import { createApp, type CreateAppOptions } from '../src/app.js';
 import { createDatabase, type DbClient } from '../src/db/database.js';
 import { Logger, type LogEntry } from '../src/lib/logger.js';
 
@@ -16,12 +16,14 @@ interface TestContext {
   logs: LogEntry[];
 }
 
-function createTestContext(): TestContext {
+function createTestContext(
+  rateLimit?: CreateAppOptions['rateLimit']
+): TestContext {
   const db = createDatabase(':memory:');
   db.$client.run(MIGRATION_SQL);
   const logs: LogEntry[] = [];
   const logger = new Logger((entry) => logs.push(entry));
-  const app = createApp({ db, logger });
+  const app = createApp({ db, logger, rateLimit });
   return { app, db, logs };
 }
 
@@ -309,6 +311,10 @@ describe('Repair Shop Quote Request API', () => {
     expect(spec.openapi).toBe('3.1.0');
     expect(spec.paths['/api/v1/quotes']).toBeDefined();
     expect(spec.paths['/api/v1/quotes/{id}']).toBeDefined();
+    const quotesPostResponses = (
+      spec.paths['/api/v1/quotes'] as { post: { responses: Record<string, unknown> } }
+    ).post.responses;
+    expect(quotesPostResponses['429']).toBeDefined();
     expect(spec.components.schemas.CreateQuoteBody).toBeDefined();
     expect(spec.components.schemas.PublicQuote).toBeDefined();
     expect(spec.components.schemas.ErrorResponse).toBeDefined();
@@ -344,5 +350,93 @@ describe('Repair Shop Quote Request API', () => {
     expect(ctx.logs.some((entry) => entry.event === 'unhandled_error' && entry.level === 'error')).toBe(
       true
     );
+  });
+
+  it('throttles excessive /api/v1 requests per client, resets after window, and keeps /health unthrottled', async () => {
+    let currentTime = 1_700_000_000_000;
+    const throttledCtx = createTestContext({
+      windowMs: 10_000,
+      maxRequests: 2,
+      now: () => currentTime,
+    });
+
+    const clientAHeaders = { 'X-Forwarded-For': '203.0.113.10' };
+    const clientBHeaders = { 'X-Forwarded-For': '203.0.113.20' };
+
+    const res1 = await throttledCtx.app.request('/api/v1/quotes', {
+      headers: clientAHeaders,
+    });
+    expect(res1.status).toBe(200);
+    expect(res1.headers.get('X-RateLimit-Limit')).toBe('2');
+    expect(res1.headers.get('X-RateLimit-Remaining')).toBe('1');
+    expect(res1.headers.get('X-RateLimit-Reset')).toBe('1700000010');
+
+    const res2 = await throttledCtx.app.request('/api/v1/quotes', {
+      headers: clientAHeaders,
+    });
+    expect(res2.status).toBe(200);
+    expect(res2.headers.get('X-RateLimit-Remaining')).toBe('0');
+
+    const throttledSecretContact = 'throttled.user@example.com';
+    const res3 = await throttledCtx.app.request('/api/v1/quotes', {
+      method: 'POST',
+      headers: {
+        ...clientAHeaders,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        item: 'Nintendo Switch',
+        symptom: 'Joy-Con drift',
+        contact: throttledSecretContact,
+      }),
+    });
+    expect(res3.status).toBe(429);
+    expect(res3.headers.get('X-RateLimit-Limit')).toBe('2');
+    expect(res3.headers.get('X-RateLimit-Remaining')).toBe('0');
+    expect(res3.headers.get('Retry-After')).toBe('10');
+
+    const res3Json = (await res3.json()) as {
+      success: boolean;
+      error: { code: string; message: string };
+      requestId: string;
+    };
+    expect(res3Json.success).toBe(false);
+    expect(res3Json.error.code).toBe('RATE_LIMIT_EXCEEDED');
+    expect(typeof res3Json.requestId).toBe('string');
+
+    // Different client maintains an independent quota
+    const clientBRes = await throttledCtx.app.request('/api/v1/quotes', {
+      headers: clientBHeaders,
+    });
+    expect(clientBRes.status).toBe(200);
+    expect(clientBRes.headers.get('X-RateLimit-Remaining')).toBe('1');
+
+    // System endpoints are not throttled
+    const healthRes = await throttledCtx.app.request('/health', {
+      headers: clientAHeaders,
+    });
+    expect(healthRes.status).toBe(200);
+
+    // Advance clock past the 10s window and verify Client A quota resets
+    currentTime += 10_000;
+    const afterResetRes = await throttledCtx.app.request('/api/v1/quotes', {
+      headers: clientAHeaders,
+    });
+    expect(afterResetRes.status).toBe(200);
+    expect(afterResetRes.headers.get('X-RateLimit-Remaining')).toBe('1');
+
+    const serializedLogs = JSON.stringify(throttledCtx.logs);
+    expect(serializedLogs).not.toContain(throttledSecretContact);
+    expect(
+      throttledCtx.logs.some(
+        (entry) => entry.event === 'rate_limit_exceeded' && entry.level === 'warn'
+      )
+    ).toBe(true);
+    expect(
+      throttledCtx.logs.some(
+        (entry) =>
+          entry.event === 'request_failed' && entry.level === 'warn' && entry.status === 429
+      )
+    ).toBe(true);
   });
 });

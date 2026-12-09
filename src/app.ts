@@ -10,6 +10,7 @@ import {
   getRequestId,
   type AppEnv,
 } from './lib/response.js';
+import { rateLimiter, type RateLimitOptions } from './middleware/rate-limiter.js';
 import { requestLogger } from './middleware/request-logger.js';
 import { QuoteController } from './quotes/quote.controller.js';
 import { QuoteRepository } from './quotes/quote.repository.js';
@@ -19,6 +20,7 @@ import { QuoteService } from './quotes/quote.service.js';
 export interface CreateAppOptions {
   db?: DbClient;
   logger?: Logger;
+  rateLimit?: RateLimitOptions | false;
 }
 
 const HealthStatusSchema = z
@@ -71,6 +73,10 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
   });
 
   app.use('*', requestLogger(logger));
+
+  if (options.rateLimit !== false) {
+    app.use('/api/v1/*', rateLimiter(logger, options.rateLimit));
+  }
 
   app.openapi(healthRoute, (c) => {
     return c.json(

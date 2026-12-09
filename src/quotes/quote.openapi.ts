@@ -16,6 +16,10 @@ const errorResponses = {
     description: 'Validation error',
     content: { 'application/json': { schema: ErrorResponseSchema } },
   },
+  429: {
+    description: 'Too many requests (rate limit exceeded)',
+    content: { 'application/json': { schema: ErrorResponseSchema } },
+  },
   500: {
     description: 'Internal server error',
     content: { 'application/json': { schema: ErrorResponseSchema } },

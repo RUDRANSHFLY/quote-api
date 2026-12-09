@@ -46,3 +46,10 @@ export class ConflictError extends AppError {
     super(409, code, message);
   }
 }
+
+/** Rate-limit / throttling error mapped to HTTP 429. */
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Too many requests, please try again later') {
+    super(429, 'RATE_LIMIT_EXCEEDED', message);
+  }
+}
